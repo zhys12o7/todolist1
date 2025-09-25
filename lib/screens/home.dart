@@ -1,33 +1,22 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/todo_provider.dart';
 import '../model/todo.dart';
 import '../constants/colors.dart';
 import '../widgets/todo_item.dart';
 
-class Home extends StatefulWidget {
-  Home({Key? key}) : super(key: key);
+class Home extends ConsumerWidget {
+  const Home({Key? key}) : super(key: key);
 
   @override
-  State<Home> createState() => _HomeState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final foundToDo = ref.watch(filteredTodosProvider);
+    final todoController = TextEditingController();
 
-class _HomeState extends State<Home> {
-  final todosList = ToDo.todoList();
-  List<ToDo> _foundToDo = [];
-  final _todoController = TextEditingController();
-
-  @override
-  void initState() {
-    _foundToDo = todosList;
-    super.initState();
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: tdBGColor,
-      appBar: _buildAppBar(),
-      body: Container(
+      backgroundColor: Colors.white,
+      appBar: null,
+      body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
         child: Center(
           child: ConstrainedBox(
@@ -35,12 +24,20 @@ class _HomeState extends State<Home> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(),
+                _buildCustomAppBar(),
+                const SizedBox(height: 30),
+                _buildHeader(ref),
                 const SizedBox(height: 20),
-                if (_foundToDo.isEmpty)
-                  _buildEmptyState()
-                else
-                  _buildTodoList(),
+                _buildAddTaskSection(ref, todoController),
+                const SizedBox(height: 20),
+                for (ToDo todo in foundToDo.reversed)
+                  ToDoItem(
+                    todo: todo,
+                    onToDoChanged: (todo) =>
+                        ref.read(todosProvider.notifier).toggleTodoStatus(todo),
+                    onDeleteItem: (id) =>
+                        ref.read(todosProvider.notifier).removeTodo(id),
+                  ),
               ],
             ),
           ),
@@ -48,208 +45,143 @@ class _HomeState extends State<Home> {
       ),
     );
   }
+}
 
-  Widget _buildTodoList() {
-    return Expanded(
-      child: ListView(
-        children: [
-          for (ToDo todo in _foundToDo.reversed)
-            ToDoItem(
-              todo: todo,
-              onToDoChanged: _handleToDoChange,
-              onDeleteItem: _deleteToDoItem,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Expanded(
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              'You have no tasks to do.',
-              style: TextStyle(fontSize: 18, color: tdGrey),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.add, color: Colors.white),
-              label: const Text(
-                'Create task',
-                style: TextStyle(color: Colors.white),
-              ),
-              onPressed: () => _showAddTaskDialog(),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: tdBlue,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 15,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Welcome, Soo',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            "You've got 7 tasks to do.",
-            style: TextStyle(fontSize: 16, color: tdGrey),
-          ),
-          const SizedBox(height: 20),
-          // 할 일이 있을 때만 검색창 표시
-          if (todosList.isNotEmpty) searchBox(),
-        ],
-      ),
-    );
-  }
-
-  void _showAddTaskDialog() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Create a new task'),
-          content: TextField(
-            controller: _todoController,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: "Enter your task here"),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('Cancel'),
-              onPressed: () {
-                Navigator.of(context).pop();
-                _todoController.clear();
-              },
-            ),
-            TextButton(
-              child: const Text('Add'),
-              onPressed: () {
-                if (_todoController.text.isNotEmpty) {
-                  _addToDoItem(_todoController.text);
-                }
-                Navigator.of(context).pop();
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _handleToDoChange(ToDo todo) {
-    setState(() {
-      todo.isDone = !todo.isDone;
-    });
-  }
-
-  void _deleteToDoItem(String id) {
-    setState(() {
-      todosList.removeWhere((item) => item.id == id);
-      _runFilter('');
-    });
-  }
-
-  void _addToDoItem(String toDo) {
-    setState(() {
-      todosList.add(
-        ToDo(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          todoText: toDo,
-        ),
-      );
-    });
-    _todoController.clear();
-    _runFilter('');
-  }
-
-  void _runFilter(String enteredKeyword) {
-    List<ToDo> results = [];
-    if (enteredKeyword.isEmpty) {
-      results = todosList;
-    } else {
-      results = todosList
-          .where(
-            (item) => item.todoText!.toLowerCase().contains(
-              enteredKeyword.toLowerCase(),
-            ),
-          )
-          .toList();
-    }
-
-    setState(() {
-      _foundToDo = results;
-    });
-  }
-
-  Widget searchBox() {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: TextField(
-        onChanged: (value) => _runFilter(value),
-        decoration: InputDecoration(
-          contentPadding: EdgeInsets.all(0),
-          prefixIcon: Icon(Icons.search, color: tdBlack, size: 20),
-          prefixIconConstraints: BoxConstraints(maxHeight: 20, minWidth: 25),
-          border: InputBorder.none,
-          hintText: 'Search',
-          hintStyle: TextStyle(color: tdGrey),
-        ),
-      ),
-    );
-  }
-
-  AppBar _buildAppBar() {
-    return AppBar(
-      backgroundColor: tdBGColor,
-      elevation: 0,
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          const Text(
-            'Home',
+Widget _buildCustomAppBar() {
+  return Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Row(
+        children: const [
+          Icon(Icons.check_box, color: tdBlue, size: 30),
+          SizedBox(width: 10),
+          Text(
+            'ToDaily',
             style: TextStyle(
               color: tdBlack,
               fontSize: 28,
               fontWeight: FontWeight.bold,
             ),
           ),
-          SizedBox(
-            height: 40,
-            width: 40,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: Image.asset('assets/images/avatar.jpeg'),
+        ],
+      ),
+      SizedBox(
+        height: 40,
+        width: 40,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Image.asset('assets/images/avatar.jpeg'),
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _buildHeader(WidgetRef ref) {
+  final allTodos = ref.watch(todosProvider);
+  final remaining = allTodos.where((item) => item.isDone == false).length;
+
+  return Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Welcome, Soo',
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+              color: tdBlack,
             ),
           ),
+          const SizedBox(height: 10),
+          Text(
+            remaining == 0
+                ? 'All tasks are done!'
+                : "You've got $remaining tasks to do.",
+            style: const TextStyle(fontSize: 16, color: tdGrey),
+          ),
         ],
+      ),
+      // 검색창이 Row 안에서 적절한 너비를 갖도록 SizedBox로 감싸기
+      SizedBox(width: 250, child: searchBox(ref)),
+    ],
+  );
+}
+
+Widget searchBox(WidgetRef ref) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 15),
+    decoration: BoxDecoration(
+      color: tdBGColor, // 검색창 배경은 흰색으로
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: TextField(
+      onChanged: (value) =>
+          ref.read(searchKeywordProvider.notifier).state = value,
+      //textAlignVertical: TextAlignVertical.center,
+      decoration: const InputDecoration(
+        contentPadding: EdgeInsets.all(0),
+        prefixIcon: Icon(Icons.search, color: tdBlack, size: 20),
+        prefixIconConstraints: BoxConstraints(maxHeight: 20, minWidth: 25),
+        border: InputBorder.none,
+        hintText: 'Search',
+        hintStyle: TextStyle(color: tdGrey),
+      ),
+    ),
+  );
+}
+
+Widget _buildAddTaskSection(WidgetRef ref, TextEditingController controller) {
+  // isAddingTaskProvider의 상태를 구독하여 UI를 변경합니다.
+  final isAdding = ref.watch(isAddingTaskProvider);
+
+  // isAdding이 true이면 TextField를, false이면 TextButton을 보여줍니다.
+  if (isAdding) {
+    // | 커서가 보이는 입력창 상태
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 15),
+      decoration: BoxDecoration(
+        color: tdBGColor, // 배경색
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: TextField(
+        controller: controller,
+        autofocus: true, // 자동으로 키보드 포커스
+        decoration: const InputDecoration(
+          hintText: 'Add a new task...',
+          border: InputBorder.none,
+        ),
+        onSubmitted: (value) {
+          if (value.isNotEmpty) {
+            ref.read(todosProvider.notifier).addTodo(value);
+            controller.clear();
+          }
+          // 할 일 추가 후 버튼 상태로 되돌림
+          ref.read(isAddingTaskProvider.notifier).state = false;
+        },
+      ),
+    );
+  } else {
+    // + 아이콘이 보이는 버튼 상태
+    return TextButton.icon(
+      icon: const Icon(Icons.add, color: tdGrey),
+      label: const Text(
+        'Add a new task...',
+        style: TextStyle(color: tdGrey, fontSize: 16),
+      ),
+      onPressed: () {
+        // 버튼을 누르면 입력창 상태로 변경
+        ref.read(isAddingTaskProvider.notifier).state = true;
+      },
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.all(16),
+        alignment: Alignment.centerLeft,
+        // 1. 버튼의 배경색을 tdBGColor로 고정합니다.
+        backgroundColor: tdBGColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }

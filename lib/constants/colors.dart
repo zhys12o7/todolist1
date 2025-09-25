@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-const Color tdRed = Color(0xFFFF5E5E);
-const Color tdBlue = Color(0xFF007FFF);
+const Color tdRed = Color(0xFFDA4040);
+const Color tdBlue = Color.fromARGB(255, 44, 75, 253);
 
-const Color tdBlack = Color(0xFF3F3D56);
-const Color tdGrey = Color(0xFFC6CFDC);
+const Color tdBlack = Color(0xFF3A3A3A);
+const Color tdGrey = Color(0xFF717171);
 
-const Color tdBGColor = Color(0xFFF5F7F9);
+const Color tdBGColor = Color.fromARGB(255, 240, 241, 244);
